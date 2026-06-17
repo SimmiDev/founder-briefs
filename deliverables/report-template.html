@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Founder Brief — {company_name}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#fafaf7;
+    --ink:#0f0f0f;
+    --accent:#1a4d2e;
+    --muted:#6b6b6b;
+    --rule:#e0ddd6;
+    --accent-light:#e8f0eb;
+    --amber-bg:#fffbeb;
+    --amber-border:#fcd34d;
+    --amber-text:#78350f;
+    --high:#1a4d2e;
+    --medium:#b45309;
+    --low:#991b1b;
+  }
+  *{box-sizing:border-box}
+  html,body{background:var(--bg);color:var(--ink);margin:0;padding:0}
+  body{font-family:'Inter',sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .page{max-width:960px;margin:0 auto;padding:56px 64px 96px}
+
+  /* ---------- Masthead ---------- */
+  .masthead{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid var(--rule);padding-bottom:28px;margin-bottom:48px}
+  .masthead-left h1{font-family:'DM Serif Display',serif;font-size:52px;line-height:1.05;margin:0 0 8px;letter-spacing:-0.5px}
+  .masthead-left .founder{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px}
+  .masthead-right{text-align:right;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);line-height:1.7}
+  .masthead-right a{color:var(--accent);text-decoration:none}
+
+  /* ---------- Layer headers ---------- */
+  .layer{margin-top:64px}
+  .layer-head{display:flex;align-items:baseline;gap:18px;border-bottom:1px solid var(--rule);padding-bottom:14px;margin-bottom:28px}
+  .layer-num{font-family:'DM Serif Display',serif;font-size:42px;color:var(--accent);line-height:1}
+  .layer-title{font-family:'DM Serif Display',serif;font-size:28px;margin:0}
+  .layer-kind{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);background:var(--accent-light);padding:6px 10px;border-radius:2px}
+
+  /* ---------- Card grid ---------- */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 22px}
+  .card{background:#fff;border:1px solid var(--rule);padding:18px 20px;border-radius:4px}
+  .card .k{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:block}
+  .card .v{font-size:15px;color:var(--ink);font-weight:500}
+
+  /* ---------- Link cards ---------- */
+  .links{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
+  .linkcard{background:#fff;border:1px solid var(--rule);border-left:3px solid var(--accent);padding:14px 18px;border-radius:3px;transition:background .15s}
+  .linkcard:hover{background:var(--accent-light)}
+  .linkcard .badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;background:var(--accent);color:#fff;padding:3px 8px;border-radius:2px;margin-bottom:8px}
+  .linkcard a{display:block;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);word-break:break-all;text-decoration:none;margin-bottom:6px}
+  .linkcard a:hover{text-decoration:underline}
+  .linkcard .instr{font-size:13px;color:var(--muted);line-height:1.5}
+
+  /* ---------- Annotation textarea ---------- */
+  .annot{margin-top:22px}
+  .annot label{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px}
+  textarea{width:100%;min-height:120px;border:1px dashed var(--rule);background:#fff;font-family:'Inter',sans-serif;font-size:14px;padding:14px 16px;border-radius:3px;color:var(--ink);resize:vertical;line-height:1.55}
+  textarea:focus{outline:none;border-color:var(--accent);border-style:solid}
+
+  /* ---------- Watch-out amber box ---------- */
+  .watchout{margin-top:22px;background:var(--amber-bg);border:1px solid var(--amber-border);color:var(--amber-text);padding:14px 18px;border-radius:3px;font-size:13.5px;line-height:1.55}
+  .watchout strong{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;display:block;margin-bottom:6px}
+
+  /* ---------- Confidence badge ---------- */
+  .conf{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;padding:5px 12px;border-radius:2px;color:#fff;margin-left:8px;vertical-align:middle}
+  .conf-high{background:var(--high)}
+  .conf-medium{background:var(--medium)}
+  .conf-low{background:var(--low)}
+
+  /* ---------- Brief draft section ---------- */
+  .brief-box{background:#fff;border:1px solid var(--rule);border-top:3px solid var(--accent);padding:32px 36px;border-radius:4px;margin-top:24px;font-family:'Inter',sans-serif;font-size:15px;line-height:1.65}
+  .brief-box h3{font-family:'DM Serif Display',serif;font-size:22px;margin:0 0 18px;color:var(--accent)}
+  .brief-box .meta{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:20px}
+  .brief-box p{margin:0 0 14px}
+  .brief-box .section-label{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin-top:18px;margin-bottom:6px}
+
+  /* ---------- Checklist ---------- */
+  .checklist{margin-top:32px;border-top:1px solid var(--rule);padding-top:22px}
+  .checklist h4{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+  .checklist ul{list-style:none;padding:0;margin:0}
+  .checklist li{padding:6px 0;font-size:14px;display:flex;align-items:flex-start;gap:10px}
+  .checklist input[type=checkbox]{margin-top:4px;accent-color:var(--accent)}
+
+  /* ---------- Print button ---------- */
+  .print-bar{margin-top:36px;display:flex;justify-content:flex-end;gap:12px}
+  .print-btn{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;background:var(--accent);color:#fff;border:none;padding:12px 22px;border-radius:2px;cursor:pointer;transition:background .15s}
+  .print-btn:hover{background:#0f3a21}
+
+  /* ---------- Notes / partial-data note ---------- */
+  .note{background:var(--accent-light);border-left:3px solid var(--accent);padding:12px 16px;font-size:13.5px;color:var(--ink);border-radius:2px;margin-bottom:18px}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:720px){
+    .page{padding:32px 22px}
+    .grid,.links{grid-template-columns:1fr}
+    .masthead{flex-direction:column;align-items:flex-start;gap:14px}
+    .masthead-right{text-align:left}
+    .masthead-left h1{font-size:38px}
+  }
+
+  /* ---------- Print ---------- */
+  @media print{
+    body{background:#fff}
+    .page{padding:24px 28px;max-width:none}
+    .print-bar,textarea,.annot label{display:none}
+    .card,.linkcard,.brief-box{break-inside:avoid;border-color:#999}
+    .layer{margin-top:32px;page-break-inside:avoid}
+    a{color:var(--ink);text-decoration:none}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ===== MASTHEAD ===== -->
+  <header class="masthead">
+    <div class="masthead-left">
+      <h1>{company_name}</h1>
+      <div class="founder">Founder Brief Audit · {founder_name}</div>
+    </div>
+    <div class="masthead-right">
+      Generated {date_generated}<br>
+      <a href="{company_url}" target="_blank">{company_url}</a>
+    </div>
+  </header>
+
+  <!-- ===== LAYER 1 — SURFACE READ ===== -->
+  <section class="layer">
+    <div class="layer-head">
+      <div class="layer-num">01</div>
+      <h2 class="layer-title">Surface Read</h2>
+      <div class="layer-kind">Automated</div>
+    </div>
+    <div class="grid">
+      <div class="card"><span class="k">Homepage headline</span><span class="v">{layer1_homepage_headline}</span></div>
+      <div class="card"><span class="k">Problem they claim to solve</span><span class="v">{layer1_problem_solved}</span></div>
+      <div class="card"><span class="k">Target customer</span><span class="v">{layer1_target_customer}</span></div>
+      <div class="card"><span class="k">Business model</span><span class="v">{layer1_business_model}</span></div>
+      <div class="card"><span class="k">Pricing tiers</span><span class="v">{layer1_pricing_tiers}</span></div>
+      <div class="card"><span class="k">Open roles</span><span class="v">{layer1_open_roles}</span></div>
+      <div class="card"><span class="k">Hiring focus department</span><span class="v">{layer1_hiring_focus}</span></div>
+      <div class="card"><span class="k">Blog active</span><span class="v">{layer1_blog_active}</span></div>
+      <div class="card"><span class="k">Customer proof type</span><span class="v">{layer1_customer_proof}</span></div>
+      <div class="card"><span class="k">Stage signals</span><span class="v">{layer1_stage_signals}</span></div>
+    </div>
+    <div class="annot">
+      <label>Your notes on the surface read</label>
+      <textarea placeholder="What does their public story emphasize? What does it dodge?"></textarea>
+    </div>
+    <div class="watchout">
+      <strong>Watch out for</strong>
+      Websites not updated in 6+ months, customer logos without case studies, and "coming soon" pricing are signs of a company in a holding pattern.
+    </div>
+  </section>
+
+  <!-- ===== LAYER 2 — FOUNDER PROFILE (MANUAL) ===== -->
+  <section class="layer">
+    <div class="layer-head">
+      <div class="layer-num">02</div>
+      <h2 class="layer-title">Founder Profile</h2>
+      <div class="layer-kind">Manual</div>
+    </div>
+    <div class="links">
+      <div class="linkcard">
+        <span class="badge">Founder LinkedIn</span>
+        <a href="{link_founder_linkedin}" target="_blank">{link_founder_linkedin}</a>
+        <div class="instr">Career before this company, previous startups, post frequency, topics, domain expertise.</div>
+      </div>
+      <div class="linkcard">
+        <span class="badge">Founder Twitter / X</span>
+        <a href="{link_founder_twitter}" target="_blank">{link_founder_twitter}</a>
+        <div class="instr">What problems do they tweet about? Frustrations? Building-in-public signals?</div>
+      </div>
+      <div class="linkcard">
+        <span class="badge">YC Profile</span>
+        <a href="{link_yc}" target="_blank">{link_yc}</a>
+        <div class="instr">Company description, demo-day emphasis, co-founder dynamic.</div>
+      </div>
+      <div class="linkcard">
+        <span class="badge">Podcast / Interview Search</span>
+        <a href="{link_podcast_search}" target="_blank">{link_podcast_search}</a>
+        <div class="instr">Origin story, what founder says their biggest challenge is, consistency across interviews.</div>
+      </div>
+    </div>
+    <div class="annot">
+      <label>Your founder-layer notes</label>
+      <textarea placeholder="• Core expertise found:&#10;• Key gap identified:&#10;• Working style signals:&#10;• One thing this founder needs most right now:"></textarea>
+    </div>
+    <div class="watchout">
+      <strong>Watch out for</strong>
+      Founders who only post fundraising announcements and no real thinking. Co-founder conflict signal: one founder posts constantly, the other has gone quiet.
+    </div>
+  </section>
+
+  <!-- ===== LAYER 3 — PRODUCT REALITY ===== -->
+  <section class="layer">
+    <div class="layer-head">
+      <div class="layer-num">03</div>
+      <h2 class="layer-title">Product Reality</h2>
+      <div class="layer-kind">Automated</div>
+    </div>
+    {layer3_partial_data_note}
+    <div class="grid">
+      <div class="card"><span class="k">Overall rating</span><span class="v">{layer3_overall_rating}</span></div>
+      <div class="card"><span class="k">Review volume</span><span class="v">{layer3_review_volume}</span></div>
+      <div class="card"><span class="k">Customer type</span><span class="v">{layer3_customer_type}</span></div>
+      <div class="card"><span class="k">PMF signal</span><span class="v">{layer3_pmf_signal}</span></div>
+      <div class="card"><span class="k">Top praise</span><span class="v">{layer3_top_praise}</span></div>
+      <div class="card"><span class="k">Top complaints</span><span class="v">{layer3_top_complaints}</span></div>
+      <div class="card"><span class="k">Most requested feature</span><span class="v">{layer3_most_requested_feature}</span></div>
+      <div class="card"><span class="k">Response to negative reviews</span><span class="v">{layer3_response_to_negatives}</span></div>
+    </div>
+    <div class="annot">
+      <label>Your product-reality notes</label>
+      <textarea placeholder="Where does the customer experience diverge from the company's story?"></textarea>
+    </div>
+    <div class="watchout">
+      <strong>Watch out for</strong>
+      Very early companies may have zero reviews — compensate by leaning harder on the founder and market layers.
+    </div>
+  </section>
+
+  <!-- ===== LAYER 4 — MARKET & COMPETITIVE POSITION ===== -->
+  <section class="layer">
+    <div class="layer-head">
+      <div class="layer-num">04</div>
+      <h2 class="layer-title">Market &amp; Competitive Position</h2>
+      <div class="layer-kind">Automated + Manual</div>
+    </div>
+    <div class="grid">
+      <div class="card"><span class="k">Last funding round</span><span class="v">{layer4_last_funding_round}</span></div>
+      <div class="card"><span class="k">Last funding date</span><span class="v">{layer4_last_funding_date}</span></div>
+      <div class="card"><span class="k">Key investors</span><span class="v">{layer4_key_investors}</span></div>
+      <div class="card"><span class="k">Fundraising signal</span><span class="v">{layer4_fundraising_signal}</span></div>
+      <div class="card"><span class="k">Competitors mentioned</span><span class="v">{layer4_competitors_mentioned}</span></div>
+      <div class="card"><span class="k">Recent press summary</span><span class="v">{layer4_recent_press_summary}</span></div>
+      <div class="card"><span class="k">Last press date</span><span class="v">{layer4_last_press_date}</span></div>
+      <div class="card"><span class="k">Market signal</span><span class="v">{layer4_market_signal}</span></div>
+      <div class="card"><span class="k">Key announcement</span><span class="v">{layer4_key_announcement}</span></div>
+    </div>
+    <div class="links" style="margin-top:22px">
+      <div class="linkcard">
+        <span class="badge">Crunchbase</span>
+        <a href="{link_crunchbase}" target="_blank">{link_crunchbase}</a>
+        <div class="instr">Competitor tab, which competitors raised recently, acquisition signals.</div>
+      </div>
+      <div class="linkcard">
+        <span class="badge">Google VS Search</span>
+        <a href="{link_google_vs}" target="_blank">{link_google_vs}</a>
+        <div class="instr">Comparison articles, competitive positioning.</div>
+      </div>
+      <div class="linkcard">
+        <span class="badge">Google News</span>
+        <a href="{link_google_news}" target="_blank">{link_google_news}</a>
+        <div class="instr">Recent coverage, announcements, press volume — broader than the funding-only news pulled into the cards above.</div>
+      </div>
+    </div>
+    <div class="annot">
+      <label>Your market-layer notes</label>
+      <textarea placeholder="• Top 2-3 competitors:&#10;• Biggest competitive pressure right now:&#10;• One external tailwind or headwind not mentioned publicly:"></textarea>
+    </div>
+    <div class="watchout">
+      <strong>Watch out for</strong>
+      Don't spend more than 45 minutes on market research. The goal is one sharp insight, not a comprehensive market map. Stop when you have that insight.
+    </div>
+  </section>
+
+  <!-- ===== LAYER 5 — THE CRACK ===== -->
+  <section class="layer">
+    <div class="layer-head">
+      <div class="layer-num">05</div>
+      <h2 class="layer-title">The Crack <span class="conf conf-{layer5_confidence_class}">{layer5_confidence_level} confidence</span></h2>
+      <div class="layer-kind">Hermes Synthesis</div>
+    </div>
+    <div class="grid">
+      <div class="card"><span class="k">What is the real priority</span><span class="v">{layer5_real_priority}</span></div>
+      <div class="card"><span class="k">The crack</span><span class="v">{layer5_the_crack}</span></div>
+      <div class="card"><span class="k">Why it matters</span><span class="v">{layer5_why_it_matters}</span></div>
+      <div class="card"><span class="k">Week-one questions</span><span class="v">{layer5_week_one_questions}</span></div>
+      <div class="card"><span class="k">One concrete action</span><span class="v">{layer5_concrete_action}</span></div>
+      <div class="card"><span class="k">Missing context</span><span class="v">{layer5_missing_context}</span></div>
+    </div>
+    <div class="links" style="margin-top:22px">
+      <div class="linkcard">
+        <span class="badge">Glassdoor</span>
+        <a href="{link_glassdoor}" target="_blank">{link_glassdoor}</a>
+        <div class="instr">Culture reviews, management scores, employee growth signals, red flags.</div>
+      </div>
+      <div class="linkcard">
+        <span class="badge">Company LinkedIn</span>
+        <a href="{link_company_linkedin}" target="_blank">{link_company_linkedin}</a>
+        <div class="instr">Headcount growth last 6 months, which departments are growing, who is engaging with posts.</div>
+      </div>
+    </div>
+    <div class="annot">
+      <label>Cross-check the crack</label>
+      <textarea placeholder="• Does Glassdoor confirm or contradict the crack?&#10;• Does LinkedIn headcount match their stated priorities?&#10;• What do you now think the real problem is after checking manually?"></textarea>
+    </div>
+    <div class="watchout">
+      <strong>Watch out for</strong>
+      Don't diagnose something already being solved. If they just hired a Head of Sales, don't brief them on their sales problem. The JD itself often tells you what is still unaddressed — it is whatever the founder is still doing themselves that they shouldn't be.
+    </div>
+  </section>
+
+  <!-- ===== LAYER 6 — THE FOUNDER BRIEF (DRAFT) ===== -->
+  <section class="layer">
+    <div class="layer-head">
+      <div class="layer-num">06</div>
+      <h2 class="layer-title">The Founder Brief — Draft</h2>
+      <div class="layer-kind">Your Writing</div>
+    </div>
+
+    <div class="annot">
+      <label>1. What I think the real priority is</label>
+      <textarea placeholder="Your sharpest version of the real priority — not what their site says.">{layer5_real_priority}</textarea>
+    </div>
+    <div class="annot">
+      <label>2. The hidden problem — the crack</label>
+      <textarea placeholder="The one problem that could derail their next stage.">{layer5_the_crack}</textarea>
+    </div>
+    <div class="annot">
+      <label>3. What I'd investigate in week one</label>
+      <textarea placeholder="3 specific questions you would dig into in your first week.">{layer5_week_one_questions}</textarea>
+    </div>
+    <div class="annot">
+      <label>4. One concrete thing I'd build or do</label>
+      <textarea placeholder="One specific action in the first 30 days and the metric it would move.">{layer5_concrete_action}</textarea>
+    </div>
+
+    <div class="brief-box" id="brief">
+      <div class="meta">To {founder_name} &nbsp;|&nbsp; From Simmi &nbsp;|&nbsp; Re {company_name} — one observation I wanted to share</div>
+      <h3>The Observation</h3>
+      <p>{layer5_real_priority}</p>
+      <p>What still seems unresolved: {layer5_the_crack}</p>
+
+      <div class="section-label">Why it matters</div>
+      <p>{layer5_why_it_matters}</p>
+
+      <div class="section-label">What I'd do about it</div>
+      <p>{layer5_concrete_action}</p>
+      <p><em>Week-one questions I'd run down:</em> {layer5_week_one_questions}</p>
+
+      <div class="section-label">Closing</div>
+      <p>Happy to be wrong on any of this — I'd love 20 minutes to hear your perspective on where the real constraint is.</p>
+      <p style="margin-top:24px">— Simmi</p>
+    </div>
+
+    <div class="checklist">
+      <h4>Final checklist before sending</h4>
+      <ul>
+        <li><input type="checkbox"> No section says "I'm passionate about your mission"</li>
+        <li><input type="checkbox"> No paragraph summarises the company back to them</li>
+        <li><input type="checkbox"> Every recommendation is specific enough to be wrong</li>
+        <li><input type="checkbox"> Sent privately to founder before posting publicly — wait 5–7 days</li>
+        <li><input type="checkbox"> Under one page when printed</li>
+      </ul>
+    </div>
+
+    <div class="print-bar">
+      <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

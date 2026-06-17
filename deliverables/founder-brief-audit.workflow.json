@@ -1,0 +1,380 @@
+{
+  "name": "Founder Brief Audit",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "founder-brief-audit"
+  },
+  "tags": [
+    { "name": "research" },
+    { "name": "founder-brief" }
+  ],
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Founder Brief Audit",
+        "formDescription": "Paste the company details. The workflow will research the company across all layers and drop a fully pre-filled HTML report into your founder-briefs folder.",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Company Name", "fieldType": "text", "requiredField": true, "placeholder": "e.g. Stripe" },
+            { "fieldLabel": "Company Website URL", "fieldType": "text", "requiredField": true, "placeholder": "https://stripe.com" },
+            { "fieldLabel": "Founder Name", "fieldType": "text", "requiredField": true, "placeholder": "e.g. Patrick Collison" },
+            { "fieldLabel": "Job Description URL", "fieldType": "text", "requiredField": false, "placeholder": "Optional — paste if available" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "form-trigger",
+      "name": "Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [-1600, 0],
+      "webhookId": "founder-brief-form"
+    },
+
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ─────────────────────────────────────────────────────────────\n// Build slugs + every manual-check URL (Branch B) in a single step.\n// Outputs are consumed by both the scrape branch and the HTML builder.\n// ─────────────────────────────────────────────────────────────\nconst raw = $input.item.json;\n\nconst companyName = (raw['Company Name'] || '').trim();\nconst companyUrl  = (raw['Company Website URL'] || '').trim();\nconst founderName = (raw['Founder Name'] || '').trim();\nconst jdUrl       = (raw['Job Description URL'] || '').trim();\n\nconst slugify = (s) => s.toLowerCase()\n  .replace(/&/g,'and')\n  .replace(/[^a-z0-9\\s-]/g,'')\n  .trim()\n  .replace(/\\s+/g,'-')\n  .replace(/-+/g,'-');\n\nconst companySlug = slugify(companyName);\nconst founderSlug = slugify(founderName);\nconst companySlugUpper = companySlug.toUpperCase();\nconst glassdoorLen = companySlug.length;\n\nconst stripTrailing = (u) => u.replace(/\\/+$/,'');\nconst rootUrl = stripTrailing(companyUrl);\n\nconst enc = encodeURIComponent;\n\nreturn {\n  json: {\n    // Form inputs\n    company_name: companyName,\n    company_url: companyUrl,\n    founder_name: founderName,\n    jd_url: jdUrl,\n    date_generated: new Date().toISOString().slice(0,10),\n\n    // Slugs\n    company_slug: companySlug,\n    founder_slug: founderSlug,\n\n    // Scrape targets (Branch A)\n    url_homepage: rootUrl,\n    url_pricing:  rootUrl + '/pricing',\n    url_careers:  rootUrl + '/careers',\n    url_blog:     rootUrl + '/blog',\n    url_g2:        'https://www.g2.com/products/' + companySlug + '/reviews',\n    url_capterra:  'https://www.capterra.com/p/search/?query=' + enc(companyName),\n    url_google_news_scrape: 'https://news.google.com/search?q=' + enc(companyName + ' startup funding') + '&hl=en',\n    url_crunchbase_scrape:  'https://www.crunchbase.com/organization/' + companySlug,\n\n    // Manual-check links (Branch B) — these go straight into the HTML\n    link_founder_linkedin: 'https://www.linkedin.com/in/' + founderSlug,\n    link_company_linkedin: 'https://www.linkedin.com/company/' + companySlug,\n    link_founder_twitter:  'https://x.com/search?q=' + enc(founderName) + '&f=user',\n    link_crunchbase:       'https://www.crunchbase.com/organization/' + companySlug,\n    link_glassdoor:        'https://www.glassdoor.com/Reviews/' + companySlug + '-reviews-SRCH_KE0,' + glassdoorLen + '.htm',\n    link_yc:               'https://www.ycombinator.com/companies/' + companySlug,\n    link_google_news:      'https://news.google.com/search?q=' + enc(companyName) + '&hl=en',\n    link_google_vs:        'https://www.google.com/search?q=' + enc(companyName + ' vs competitors'),\n    link_podcast_search:   'https://www.google.com/search?q=' + enc(founderName + ' podcast interview')\n  }\n};\n"
+      },
+      "id": "build-context",
+      "name": "Build Slugs & Manual Links",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-1380, 0]
+    },
+
+    {
+      "parameters": {
+        "operation": "smartScraperGraph",
+        "prompt": "Extract the main headline, hero subheadline, the problem statement they claim to solve, who the target customer is, and any indication of business model. Return as plain text fields.",
+        "websiteUrl": "={{ $json.url_homepage }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "scrape-homepage",
+      "name": "Scrape · Homepage",
+      "type": "n8n-nodes-scrapegraphai.scrapegraphAi",
+      "typeVersion": 1,
+      "position": [-1140, -340],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "smartScraperGraph",
+        "prompt": "Extract every pricing tier visible on this page (names, prices, what's included). If pricing is 'contact sales' or not public, state that explicitly. If the page is 404 / not found, return: pricing_tiers='Page not found'.",
+        "websiteUrl": "={{ $json.url_pricing }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "scrape-pricing",
+      "name": "Scrape · Pricing",
+      "type": "n8n-nodes-scrapegraphai.scrapegraphAi",
+      "typeVersion": 1,
+      "position": [-1140, -180],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "smartScraperGraph",
+        "prompt": "List every open job role title visible on this page, grouped by department if shown. If the page is 404 or there are no open roles, return open_roles='No careers page found'.",
+        "websiteUrl": "={{ $json.url_careers }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "scrape-careers",
+      "name": "Scrape · Careers",
+      "type": "n8n-nodes-scrapegraphai.scrapegraphAi",
+      "typeVersion": 1,
+      "position": [-1140, -20],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "smartScraperGraph",
+        "prompt": "Look at the latest 5 blog posts. Return the dates of the most recent posts and the topics covered. If no blog or empty, return blog_active='No'.",
+        "websiteUrl": "={{ $json.url_blog }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "scrape-blog",
+      "name": "Scrape · Blog",
+      "type": "n8n-nodes-scrapegraphai.scrapegraphAi",
+      "typeVersion": 1,
+      "position": [-1140, 140],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 4,
+        "options": {}
+      },
+      "id": "merge-layer1",
+      "name": "Merge L1 Scrapes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [-900, -90]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"nous-hermes:latest\",\n  \"stream\": false,\n  \"format\": \"json\",\n  \"options\": { \"temperature\": 0.2 },\n  \"prompt\": \"You are extracting structured facts from raw website scrapes for a Founder Brief Audit. Return ONLY a single valid JSON object with these exact keys: homepage_headline, problem_solved, target_customer, business_model, pricing_tiers, open_roles, hiring_focus, blog_active, customer_proof, stage_signals. If a value is unknown or the page failed to scrape, set it to 'Not found'. Be concise — one short sentence per field, except open_roles which is a comma-separated list. RAW SCRAPES:\\n\\nHOMEPAGE:\\n\" + JSON.stringify($('Scrape · Homepage').item.json) + \"\\n\\nPRICING:\\n\" + JSON.stringify($('Scrape · Pricing').item.json) + \"\\n\\nCAREERS:\\n\" + JSON.stringify($('Scrape · Careers').item.json) + \"\\n\\nBLOG:\\n\" + JSON.stringify($('Scrape · Blog').item.json)\n}",
+        "options": { "timeout": 180000 }
+      },
+      "id": "hermes-layer1",
+      "name": "Hermes · Layer 1 Extract",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-680, -90],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "parameters": {
+        "operation": "smartScraperGraph",
+        "prompt": "Extract overall star rating out of 5, number of reviews, the most common praise themes, the most common complaint themes, the most requested feature, the customer-segment mix (SMB / mid-market / enterprise), and whether the vendor responds to negative reviews. If page shows no reviews, return overall_rating='No reviews found'.",
+        "websiteUrl": "={{ $('Build Slugs & Manual Links').item.json.url_g2 }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "scrape-g2",
+      "name": "Scrape · G2",
+      "type": "n8n-nodes-scrapegraphai.scrapegraphAi",
+      "typeVersion": 1,
+      "position": [-1140, 360],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "smartScraperGraph",
+        "prompt": "Find this company's listing if it exists. Extract overall rating, review count, customer segments mentioned, common praise, common complaints. If not found, return overall_rating='No reviews found'.",
+        "websiteUrl": "={{ $('Build Slugs & Manual Links').item.json.url_capterra }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "scrape-capterra",
+      "name": "Scrape · Capterra",
+      "type": "n8n-nodes-scrapegraphai.scrapegraphAi",
+      "typeVersion": 1,
+      "position": [-1140, 520],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "parameters": {
+        "mode": "append",
+        "options": {}
+      },
+      "id": "merge-layer3",
+      "name": "Merge L3 Scrapes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [-900, 440]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"nous-hermes:latest\",\n  \"stream\": false,\n  \"format\": \"json\",\n  \"options\": { \"temperature\": 0.2 },\n  \"prompt\": \"You are extracting structured customer-review insights for a Founder Brief Audit. Return ONLY a single valid JSON object with these exact keys: overall_rating, review_volume, customer_type, pmf_signal, top_praise, top_complaints, most_requested_feature, response_to_negatives. If no reviews exist anywhere in the inputs, set overall_rating='No reviews found — may be pre-review stage' and mark the other fields 'No data'. customer_type must be one of: SMB / Mid-market / Enterprise / Mixed. pmf_signal must be one of: Strong / Moderate / Weak / No data. RAW SCRAPES:\\n\\nG2:\\n\" + JSON.stringify($('Scrape · G2').item.json) + \"\\n\\nCAPTERRA:\\n\" + JSON.stringify($('Scrape · Capterra').item.json)\n}",
+        "options": { "timeout": 180000 }
+      },
+      "id": "hermes-layer3",
+      "name": "Hermes · Layer 3 Extract",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-680, 440],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "parameters": {
+        "operation": "smartScraperGraph",
+        "prompt": "Extract the headlines, source, and dates of the most recent 5 press articles about this company. Focus especially on funding rounds, product launches, and acquisitions. If nothing relevant, return last_press_date='Not found'.",
+        "websiteUrl": "={{ $('Build Slugs & Manual Links').item.json.url_google_news_scrape }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "scrape-news",
+      "name": "Scrape · Google News",
+      "type": "n8n-nodes-scrapegraphai.scrapegraphAi",
+      "typeVersion": 1,
+      "position": [-1140, 740],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "smartScraperGraph",
+        "prompt": "Extract last funding round (type and amount), date of round, key investors, and any competitor names visible. If the page is blocked / returns access-denied, return last_funding_round='Could not retrieve — check manually'.",
+        "websiteUrl": "={{ $('Build Slugs & Manual Links').item.json.url_crunchbase_scrape }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "scrape-crunchbase",
+      "name": "Scrape · Crunchbase",
+      "type": "n8n-nodes-scrapegraphai.scrapegraphAi",
+      "typeVersion": 1,
+      "position": [-1140, 900],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "parameters": {
+        "mode": "append",
+        "options": {}
+      },
+      "id": "merge-layer4",
+      "name": "Merge L4 Scrapes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [-900, 820]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"nous-hermes:latest\",\n  \"stream\": false,\n  \"format\": \"json\",\n  \"options\": { \"temperature\": 0.2 },\n  \"prompt\": \"You are extracting market and competitive intelligence for a Founder Brief Audit. Return ONLY a single valid JSON object with these exact keys: last_funding_round, last_funding_date, key_investors, fundraising_signal, competitors_mentioned, recent_press_summary, last_press_date, market_signal, key_announcement. fundraising_signal should answer 'are they likely raising soon based on round timing and stage' (Likely soon / Recently raised / Unclear). market_signal must be one of: Growing / Crowded / Consolidating / Unclear. If a value is unknown set it to 'Not found'. RAW SCRAPES:\\n\\nGOOGLE NEWS:\\n\" + JSON.stringify($('Scrape · Google News').item.json) + \"\\n\\nCRUNCHBASE:\\n\" + JSON.stringify($('Scrape · Crunchbase').item.json)\n}",
+        "options": { "timeout": 180000 }
+      },
+      "id": "hermes-layer4",
+      "name": "Hermes · Layer 4 Extract",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-680, 820],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3,
+        "options": {}
+      },
+      "id": "merge-all-layers",
+      "name": "Merge L1+L3+L4",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [-440, 380]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"nous-hermes:latest\",\n  \"stream\": false,\n  \"format\": \"json\",\n  \"options\": { \"temperature\": 0.3 },\n  \"prompt\": \"You are a sharp early-stage operator writing a one-page Founder Brief synthesis. You have done your homework on \" + $('Build Slugs & Manual Links').item.json.company_name + \" (founder: \" + $('Build Slugs & Manual Links').item.json.founder_name + \"). Based on the structured findings below from Layer 1 (surface read), Layer 3 (product reality), and Layer 4 (market position), produce a sharp diagnosis. Avoid vague language like 'they need to scale' or 'focus on growth'. Be specific enough to be wrong. Name a specific problem with a specific consequence.\\n\\nReturn ONLY a single valid JSON object with these exact keys: real_priority, the_crack, why_it_matters, week_one_questions, concrete_action, confidence_level, missing_context. week_one_questions is a single string containing 3 questions joined by ' | '. concrete_action must name one thing to build/do in first 30 days AND the metric it would move. confidence_level must be exactly 'High', 'Medium', or 'Low'. missing_context is what data is absent that would sharpen the diagnosis.\\n\\nLAYER 1 (Surface Read):\\n\" + JSON.stringify($('Hermes · Layer 1 Extract').item.json) + \"\\n\\nLAYER 3 (Product Reality):\\n\" + JSON.stringify($('Hermes · Layer 3 Extract').item.json) + \"\\n\\nLAYER 4 (Market):\\n\" + JSON.stringify($('Hermes · Layer 4 Extract').item.json)\n}",
+        "options": { "timeout": 240000 }
+      },
+      "id": "hermes-layer5",
+      "name": "Hermes · Layer 5 Synthesis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-220, 380],
+      "continueOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ─────────────────────────────────────────────────────────────\n// BUILD HTML\n// Combines Branch A (Hermes extractions L1/L3/L4 + L5 synthesis) with\n// Branch B (Build Slugs & Manual Links) and substitutes every {token}\n// in the embedded HTML template.\n// ─────────────────────────────────────────────────────────────\n\n// ---- Helper: safely parse Ollama /api/generate output ----\n// Ollama returns { model, response: '<string of JSON>' , ... } when format='json' is set.\n// We defensively handle (a) full object, (b) {response: '...'} wrapper, (c) failure.\nfunction parseHermes(node) {\n  try {\n    const j = $(node).item.json;\n    if (!j) return {};\n    if (j.response) {\n      try { return JSON.parse(j.response); } catch (e) { return {}; }\n    }\n    return j;\n  } catch (e) { return {}; }\n}\n\nconst ctx = $('Build Slugs & Manual Links').item.json;\nconst l1  = parseHermes('Hermes · Layer 1 Extract');\nconst l3  = parseHermes('Hermes · Layer 3 Extract');\nconst l4  = parseHermes('Hermes · Layer 4 Extract');\nconst l5  = parseHermes('Hermes · Layer 5 Synthesis');\n\nconst safe = (v, fallback) => {\n  if (v === undefined || v === null || v === '') return fallback || 'Not found';\n  if (Array.isArray(v)) return v.join(', ');\n  if (typeof v === 'object') return JSON.stringify(v);\n  return String(v);\n};\n\n// Confidence class for the badge color\nconst confLevelRaw = safe(l5.confidence_level, 'Low');\nconst confLevel = ['High','Medium','Low'].includes(confLevelRaw) ? confLevelRaw : 'Low';\nconst confClass = confLevel.toLowerCase();\n\n// L3 partial-data note (rendered as a paragraph above the L3 grid if no reviews found)\nconst l3Rating = safe(l3.overall_rating, '');\nconst l3PartialNote = /no reviews|not found|pre-review|no data/i.test(l3Rating)\n  ? '<div class=\"note\">No reviews found — company may be pre-review stage. Lean harder on the founder and market layers.</div>'\n  : '';\n\n// All tokens that exist in report-template.html\nconst tokens = {\n  // Header\n  company_name:    ctx.company_name,\n  founder_name:    ctx.founder_name,\n  company_url:     ctx.company_url,\n  date_generated:  ctx.date_generated,\n\n  // Layer 1\n  layer1_homepage_headline: safe(l1.homepage_headline),\n  layer1_problem_solved:    safe(l1.problem_solved),\n  layer1_target_customer:   safe(l1.target_customer),\n  layer1_business_model:    safe(l1.business_model),\n  layer1_pricing_tiers:     safe(l1.pricing_tiers),\n  layer1_open_roles:        safe(l1.open_roles),\n  layer1_hiring_focus:      safe(l1.hiring_focus),\n  layer1_blog_active:       safe(l1.blog_active),\n  layer1_customer_proof:    safe(l1.customer_proof),\n  layer1_stage_signals:     safe(l1.stage_signals),\n\n  // Layer 3\n  layer3_partial_data_note:      l3PartialNote,\n  layer3_overall_rating:         safe(l3.overall_rating),\n  layer3_review_volume:          safe(l3.review_volume),\n  layer3_customer_type:          safe(l3.customer_type),\n  layer3_pmf_signal:             safe(l3.pmf_signal),\n  layer3_top_praise:             safe(l3.top_praise),\n  layer3_top_complaints:         safe(l3.top_complaints),\n  layer3_most_requested_feature: safe(l3.most_requested_feature),\n  layer3_response_to_negatives:  safe(l3.response_to_negatives),\n\n  // Layer 4\n  layer4_last_funding_round:    safe(l4.last_funding_round),\n  layer4_last_funding_date:     safe(l4.last_funding_date),\n  layer4_key_investors:         safe(l4.key_investors),\n  layer4_fundraising_signal:    safe(l4.fundraising_signal),\n  layer4_competitors_mentioned: safe(l4.competitors_mentioned),\n  layer4_recent_press_summary:  safe(l4.recent_press_summary),\n  layer4_last_press_date:       safe(l4.last_press_date),\n  layer4_market_signal:         safe(l4.market_signal),\n  layer4_key_announcement:      safe(l4.key_announcement),\n\n  // Layer 5\n  layer5_real_priority:      safe(l5.real_priority),\n  layer5_the_crack:          safe(l5.the_crack),\n  layer5_why_it_matters:     safe(l5.why_it_matters),\n  layer5_week_one_questions: safe(l5.week_one_questions),\n  layer5_concrete_action:    safe(l5.concrete_action),\n  layer5_confidence_level:   confLevel,\n  layer5_confidence_class:   confClass,\n  layer5_missing_context:    safe(l5.missing_context),\n\n  // Manual-check links (Branch B)\n  link_founder_linkedin: ctx.link_founder_linkedin,\n  link_company_linkedin: ctx.link_company_linkedin,\n  link_founder_twitter:  ctx.link_founder_twitter,\n  link_crunchbase:       ctx.link_crunchbase,\n  link_glassdoor:        ctx.link_glassdoor,\n  link_yc:               ctx.link_yc,\n  link_google_news:      ctx.link_google_news,\n  link_google_vs:        ctx.link_google_vs,\n  link_podcast_search:   ctx.link_podcast_search\n};\n\n// ─────────────────────────────────────────────────────────────\n// EMBEDDED HTML TEMPLATE\n// Identical to /deliverables/report-template.html — kept in sync.\n// ─────────────────────────────────────────────────────────────\nconst template = `<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" /><title>Founder Brief — {company_name}</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n<link href=\"https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap\" rel=\"stylesheet\">\n<style>\n:root{--bg:#fafaf7;--ink:#0f0f0f;--accent:#1a4d2e;--muted:#6b6b6b;--rule:#e0ddd6;--accent-light:#e8f0eb;--amber-bg:#fffbeb;--amber-border:#fcd34d;--amber-text:#78350f;--high:#1a4d2e;--medium:#b45309;--low:#991b1b}\n*{box-sizing:border-box}html,body{background:var(--bg);color:var(--ink);margin:0;padding:0}body{font-family:'Inter',sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}\n.page{max-width:960px;margin:0 auto;padding:56px 64px 96px}\n.masthead{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid var(--rule);padding-bottom:28px;margin-bottom:48px}\n.masthead-left h1{font-family:'DM Serif Display',serif;font-size:52px;line-height:1.05;margin:0 0 8px;letter-spacing:-0.5px}\n.masthead-left .founder{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px}\n.masthead-right{text-align:right;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);line-height:1.7}.masthead-right a{color:var(--accent);text-decoration:none}\n.layer{margin-top:64px}.layer-head{display:flex;align-items:baseline;gap:18px;border-bottom:1px solid var(--rule);padding-bottom:14px;margin-bottom:28px}\n.layer-num{font-family:'DM Serif Display',serif;font-size:42px;color:var(--accent);line-height:1}.layer-title{font-family:'DM Serif Display',serif;font-size:28px;margin:0}\n.layer-kind{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);background:var(--accent-light);padding:6px 10px;border-radius:2px}\n.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 22px}\n.card{background:#fff;border:1px solid var(--rule);padding:18px 20px;border-radius:4px}\n.card .k{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:block}.card .v{font-size:15px;color:var(--ink);font-weight:500}\n.links{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}\n.linkcard{background:#fff;border:1px solid var(--rule);border-left:3px solid var(--accent);padding:14px 18px;border-radius:3px;transition:background .15s}.linkcard:hover{background:var(--accent-light)}\n.linkcard .badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;background:var(--accent);color:#fff;padding:3px 8px;border-radius:2px;margin-bottom:8px}\n.linkcard a{display:block;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);word-break:break-all;text-decoration:none;margin-bottom:6px}.linkcard a:hover{text-decoration:underline}.linkcard .instr{font-size:13px;color:var(--muted);line-height:1.5}\n.annot{margin-top:22px}.annot label{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px}\ntextarea{width:100%;min-height:120px;border:1px dashed var(--rule);background:#fff;font-family:'Inter',sans-serif;font-size:14px;padding:14px 16px;border-radius:3px;color:var(--ink);resize:vertical;line-height:1.55}textarea:focus{outline:none;border-color:var(--accent);border-style:solid}\n.watchout{margin-top:22px;background:var(--amber-bg);border:1px solid var(--amber-border);color:var(--amber-text);padding:14px 18px;border-radius:3px;font-size:13.5px;line-height:1.55}.watchout strong{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;display:block;margin-bottom:6px}\n.conf{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;padding:5px 12px;border-radius:2px;color:#fff;margin-left:8px;vertical-align:middle}\n.conf-high{background:var(--high)}.conf-medium{background:var(--medium)}.conf-low{background:var(--low)}\n.brief-box{background:#fff;border:1px solid var(--rule);border-top:3px solid var(--accent);padding:32px 36px;border-radius:4px;margin-top:24px;font-family:'Inter',sans-serif;font-size:15px;line-height:1.65}\n.brief-box h3{font-family:'DM Serif Display',serif;font-size:22px;margin:0 0 18px;color:var(--accent)}.brief-box .meta{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:20px}.brief-box p{margin:0 0 14px}\n.brief-box .section-label{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin-top:18px;margin-bottom:6px}\n.checklist{margin-top:32px;border-top:1px solid var(--rule);padding-top:22px}.checklist h4{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin:0 0 12px}\n.checklist ul{list-style:none;padding:0;margin:0}.checklist li{padding:6px 0;font-size:14px;display:flex;align-items:flex-start;gap:10px}.checklist input[type=checkbox]{margin-top:4px;accent-color:var(--accent)}\n.print-bar{margin-top:36px;display:flex;justify-content:flex-end;gap:12px}.print-btn{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;background:var(--accent);color:#fff;border:none;padding:12px 22px;border-radius:2px;cursor:pointer;transition:background .15s}.print-btn:hover{background:#0f3a21}\n.note{background:var(--accent-light);border-left:3px solid var(--accent);padding:12px 16px;font-size:13.5px;color:var(--ink);border-radius:2px;margin-bottom:18px}\n@media (max-width:720px){.page{padding:32px 22px}.grid,.links{grid-template-columns:1fr}.masthead{flex-direction:column;align-items:flex-start;gap:14px}.masthead-right{text-align:left}.masthead-left h1{font-size:38px}}\n@media print{body{background:#fff}.page{padding:24px 28px;max-width:none}.print-bar,textarea,.annot label{display:none}.card,.linkcard,.brief-box{break-inside:avoid;border-color:#999}.layer{margin-top:32px;page-break-inside:avoid}a{color:var(--ink);text-decoration:none}}\n</style></head><body><div class=\"page\">\n<header class=\"masthead\"><div class=\"masthead-left\"><h1>{company_name}</h1><div class=\"founder\">Founder Brief Audit · {founder_name}</div></div><div class=\"masthead-right\">Generated {date_generated}<br><a href=\"{company_url}\" target=\"_blank\">{company_url}</a></div></header>\n\n<section class=\"layer\"><div class=\"layer-head\"><div class=\"layer-num\">01</div><h2 class=\"layer-title\">Surface Read</h2><div class=\"layer-kind\">Automated</div></div>\n<div class=\"grid\">\n<div class=\"card\"><span class=\"k\">Homepage headline</span><span class=\"v\">{layer1_homepage_headline}</span></div>\n<div class=\"card\"><span class=\"k\">Problem they claim to solve</span><span class=\"v\">{layer1_problem_solved}</span></div>\n<div class=\"card\"><span class=\"k\">Target customer</span><span class=\"v\">{layer1_target_customer}</span></div>\n<div class=\"card\"><span class=\"k\">Business model</span><span class=\"v\">{layer1_business_model}</span></div>\n<div class=\"card\"><span class=\"k\">Pricing tiers</span><span class=\"v\">{layer1_pricing_tiers}</span></div>\n<div class=\"card\"><span class=\"k\">Open roles</span><span class=\"v\">{layer1_open_roles}</span></div>\n<div class=\"card\"><span class=\"k\">Hiring focus department</span><span class=\"v\">{layer1_hiring_focus}</span></div>\n<div class=\"card\"><span class=\"k\">Blog active</span><span class=\"v\">{layer1_blog_active}</span></div>\n<div class=\"card\"><span class=\"k\">Customer proof type</span><span class=\"v\">{layer1_customer_proof}</span></div>\n<div class=\"card\"><span class=\"k\">Stage signals</span><span class=\"v\">{layer1_stage_signals}</span></div>\n</div>\n<div class=\"annot\"><label>Your notes on the surface read</label><textarea placeholder=\"What does their public story emphasize? What does it dodge?\"></textarea></div>\n<div class=\"watchout\"><strong>Watch out for</strong>Websites not updated in 6+ months, customer logos without case studies, and \"coming soon\" pricing are signs of a company in a holding pattern.</div>\n</section>\n\n<section class=\"layer\"><div class=\"layer-head\"><div class=\"layer-num\">02</div><h2 class=\"layer-title\">Founder Profile</h2><div class=\"layer-kind\">Manual</div></div>\n<div class=\"links\">\n<div class=\"linkcard\"><span class=\"badge\">Founder LinkedIn</span><a href=\"{link_founder_linkedin}\" target=\"_blank\">{link_founder_linkedin}</a><div class=\"instr\">Career before this company, previous startups, post frequency, topics, domain expertise.</div></div>\n<div class=\"linkcard\"><span class=\"badge\">Founder Twitter / X</span><a href=\"{link_founder_twitter}\" target=\"_blank\">{link_founder_twitter}</a><div class=\"instr\">What problems do they tweet about? Frustrations? Building-in-public signals?</div></div>\n<div class=\"linkcard\"><span class=\"badge\">YC Profile</span><a href=\"{link_yc}\" target=\"_blank\">{link_yc}</a><div class=\"instr\">Company description, demo-day emphasis, co-founder dynamic.</div></div>\n<div class=\"linkcard\"><span class=\"badge\">Podcast / Interview Search</span><a href=\"{link_podcast_search}\" target=\"_blank\">{link_podcast_search}</a><div class=\"instr\">Origin story, what founder says their biggest challenge is, consistency across interviews.</div></div>\n</div>\n<div class=\"annot\"><label>Your founder-layer notes</label><textarea placeholder=\"• Core expertise found:&#10;• Key gap identified:&#10;• Working style signals:&#10;• One thing this founder needs most right now:\"></textarea></div>\n<div class=\"watchout\"><strong>Watch out for</strong>Founders who only post fundraising announcements and no real thinking. Co-founder conflict signal: one founder posts constantly, the other has gone quiet.</div>\n</section>\n\n<section class=\"layer\"><div class=\"layer-head\"><div class=\"layer-num\">03</div><h2 class=\"layer-title\">Product Reality</h2><div class=\"layer-kind\">Automated</div></div>\n{layer3_partial_data_note}\n<div class=\"grid\">\n<div class=\"card\"><span class=\"k\">Overall rating</span><span class=\"v\">{layer3_overall_rating}</span></div>\n<div class=\"card\"><span class=\"k\">Review volume</span><span class=\"v\">{layer3_review_volume}</span></div>\n<div class=\"card\"><span class=\"k\">Customer type</span><span class=\"v\">{layer3_customer_type}</span></div>\n<div class=\"card\"><span class=\"k\">PMF signal</span><span class=\"v\">{layer3_pmf_signal}</span></div>\n<div class=\"card\"><span class=\"k\">Top praise</span><span class=\"v\">{layer3_top_praise}</span></div>\n<div class=\"card\"><span class=\"k\">Top complaints</span><span class=\"v\">{layer3_top_complaints}</span></div>\n<div class=\"card\"><span class=\"k\">Most requested feature</span><span class=\"v\">{layer3_most_requested_feature}</span></div>\n<div class=\"card\"><span class=\"k\">Response to negative reviews</span><span class=\"v\">{layer3_response_to_negatives}</span></div>\n</div>\n<div class=\"annot\"><label>Your product-reality notes</label><textarea placeholder=\"Where does the customer experience diverge from the company's story?\"></textarea></div>\n<div class=\"watchout\"><strong>Watch out for</strong>Very early companies may have zero reviews — compensate by leaning harder on the founder and market layers.</div>\n</section>\n\n<section class=\"layer\"><div class=\"layer-head\"><div class=\"layer-num\">04</div><h2 class=\"layer-title\">Market &amp; Competitive Position</h2><div class=\"layer-kind\">Automated + Manual</div></div>\n<div class=\"grid\">\n<div class=\"card\"><span class=\"k\">Last funding round</span><span class=\"v\">{layer4_last_funding_round}</span></div>\n<div class=\"card\"><span class=\"k\">Last funding date</span><span class=\"v\">{layer4_last_funding_date}</span></div>\n<div class=\"card\"><span class=\"k\">Key investors</span><span class=\"v\">{layer4_key_investors}</span></div>\n<div class=\"card\"><span class=\"k\">Fundraising signal</span><span class=\"v\">{layer4_fundraising_signal}</span></div>\n<div class=\"card\"><span class=\"k\">Competitors mentioned</span><span class=\"v\">{layer4_competitors_mentioned}</span></div>\n<div class=\"card\"><span class=\"k\">Recent press summary</span><span class=\"v\">{layer4_recent_press_summary}</span></div>\n<div class=\"card\"><span class=\"k\">Last press date</span><span class=\"v\">{layer4_last_press_date}</span></div>\n<div class=\"card\"><span class=\"k\">Market signal</span><span class=\"v\">{layer4_market_signal}</span></div>\n<div class=\"card\"><span class=\"k\">Key announcement</span><span class=\"v\">{layer4_key_announcement}</span></div>\n</div>\n<div class=\"links\" style=\"margin-top:22px\">\n<div class=\"linkcard\"><span class=\"badge\">Crunchbase</span><a href=\"{link_crunchbase}\" target=\"_blank\">{link_crunchbase}</a><div class=\"instr\">Competitor tab, which competitors raised recently, acquisition signals.</div></div>\n<div class=\"linkcard\"><span class=\"badge\">Google VS Search</span><a href=\"{link_google_vs}\" target=\"_blank\">{link_google_vs}</a><div class=\"instr\">Comparison articles, competitive positioning.</div></div>\n<div class=\"linkcard\"><span class=\"badge\">Google News</span><a href=\"{link_google_news}\" target=\"_blank\">{link_google_news}</a><div class=\"instr\">Recent coverage, announcements, press volume — broader than the funding-only news pulled into the cards above.</div></div>\n</div>\n<div class=\"annot\"><label>Your market-layer notes</label><textarea placeholder=\"• Top 2-3 competitors:&#10;• Biggest competitive pressure right now:&#10;• One external tailwind or headwind not mentioned publicly:\"></textarea></div>\n<div class=\"watchout\"><strong>Watch out for</strong>Don't spend more than 45 minutes on market research. The goal is one sharp insight, not a comprehensive market map. Stop when you have that insight.</div>\n</section>\n\n<section class=\"layer\"><div class=\"layer-head\"><div class=\"layer-num\">05</div><h2 class=\"layer-title\">The Crack <span class=\"conf conf-{layer5_confidence_class}\">{layer5_confidence_level} confidence</span></h2><div class=\"layer-kind\">Hermes Synthesis</div></div>\n<div class=\"grid\">\n<div class=\"card\"><span class=\"k\">What is the real priority</span><span class=\"v\">{layer5_real_priority}</span></div>\n<div class=\"card\"><span class=\"k\">The crack</span><span class=\"v\">{layer5_the_crack}</span></div>\n<div class=\"card\"><span class=\"k\">Why it matters</span><span class=\"v\">{layer5_why_it_matters}</span></div>\n<div class=\"card\"><span class=\"k\">Week-one questions</span><span class=\"v\">{layer5_week_one_questions}</span></div>\n<div class=\"card\"><span class=\"k\">One concrete action</span><span class=\"v\">{layer5_concrete_action}</span></div>\n<div class=\"card\"><span class=\"k\">Missing context</span><span class=\"v\">{layer5_missing_context}</span></div>\n</div>\n<div class=\"links\" style=\"margin-top:22px\">\n<div class=\"linkcard\"><span class=\"badge\">Glassdoor</span><a href=\"{link_glassdoor}\" target=\"_blank\">{link_glassdoor}</a><div class=\"instr\">Culture reviews, management scores, employee growth signals, red flags.</div></div>\n<div class=\"linkcard\"><span class=\"badge\">Company LinkedIn</span><a href=\"{link_company_linkedin}\" target=\"_blank\">{link_company_linkedin}</a><div class=\"instr\">Headcount growth last 6 months, which departments are growing, who is engaging with posts.</div></div>\n</div>\n<div class=\"annot\"><label>Cross-check the crack</label><textarea placeholder=\"• Does Glassdoor confirm or contradict the crack?&#10;• Does LinkedIn headcount match their stated priorities?&#10;• What do you now think the real problem is after checking manually?\"></textarea></div>\n<div class=\"watchout\"><strong>Watch out for</strong>Don't diagnose something already being solved. If they just hired a Head of Sales, don't brief them on their sales problem. The JD itself often tells you what is still unaddressed — it is whatever the founder is still doing themselves that they shouldn't be.</div>\n</section>\n\n<section class=\"layer\"><div class=\"layer-head\"><div class=\"layer-num\">06</div><h2 class=\"layer-title\">The Founder Brief — Draft</h2><div class=\"layer-kind\">Your Writing</div></div>\n<div class=\"annot\"><label>1. What I think the real priority is</label><textarea placeholder=\"Your sharpest version of the real priority — not what their site says.\">{layer5_real_priority}</textarea></div>\n<div class=\"annot\"><label>2. The hidden problem — the crack</label><textarea placeholder=\"The one problem that could derail their next stage.\">{layer5_the_crack}</textarea></div>\n<div class=\"annot\"><label>3. What I'd investigate in week one</label><textarea placeholder=\"3 specific questions you would dig into in your first week.\">{layer5_week_one_questions}</textarea></div>\n<div class=\"annot\"><label>4. One concrete thing I'd build or do</label><textarea placeholder=\"One specific action in the first 30 days and the metric it would move.\">{layer5_concrete_action}</textarea></div>\n<div class=\"brief-box\" id=\"brief\">\n<div class=\"meta\">To {founder_name} &nbsp;|&nbsp; From Simmi &nbsp;|&nbsp; Re {company_name} — one observation I wanted to share</div>\n<h3>The Observation</h3>\n<p>{layer5_real_priority}</p>\n<p>What still seems unresolved: {layer5_the_crack}</p>\n<div class=\"section-label\">Why it matters</div><p>{layer5_why_it_matters}</p>\n<div class=\"section-label\">What I'd do about it</div><p>{layer5_concrete_action}</p>\n<p><em>Week-one questions I'd run down:</em> {layer5_week_one_questions}</p>\n<div class=\"section-label\">Closing</div><p>Happy to be wrong on any of this — I'd love 20 minutes to hear your perspective on where the real constraint is.</p>\n<p style=\"margin-top:24px\">— Simmi</p>\n</div>\n<div class=\"checklist\"><h4>Final checklist before sending</h4><ul>\n<li><input type=\"checkbox\"> No section says \"I'm passionate about your mission\"</li>\n<li><input type=\"checkbox\"> No paragraph summarises the company back to them</li>\n<li><input type=\"checkbox\"> Every recommendation is specific enough to be wrong</li>\n<li><input type=\"checkbox\"> Sent privately to founder before posting publicly — wait 5–7 days</li>\n<li><input type=\"checkbox\"> Under one page when printed</li>\n</ul></div>\n<div class=\"print-bar\"><button class=\"print-btn\" onclick=\"window.print()\">Print / Save as PDF</button></div>\n</section>\n\n</div></body></html>`;\n\n// ─────────────────────────────────────────────────────────────\n// Token substitution — global replace each {token}.\n// Done in a loop so any token containing another {token} substring\n// inside its value will NOT be re-evaluated (no recursion).\n// ─────────────────────────────────────────────────────────────\nlet html = template;\nfor (const [k, v] of Object.entries(tokens)) {\n  const re = new RegExp('\\\\{' + k + '\\\\}', 'g');\n  html = html.replace(re, v == null ? '' : String(v));\n}\n\n// Filename: founder-brief-[company-name]-[YYYY-MM-DD].html\nconst filename = 'founder-brief-' + ctx.company_slug + '-' + ctx.date_generated + '.html';\n\nreturn {\n  json: { filename, company_name: ctx.company_name },\n  binary: {\n    data: {\n      data: Buffer.from(html, 'utf8').toString('base64'),\n      mimeType: 'text/html',\n      fileName: filename,\n      fileExtension: 'html'\n    }\n  }\n};\n"
+      },
+      "id": "build-html",
+      "name": "Build HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 380]
+    },
+
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/data/founder-briefs/{{ $json.filename }}",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "write-file",
+      "name": "Write HTML File",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [240, 380],
+      "notes": "Container path. Bind-mount C:\\Users\\s\\Documents\\founder-briefs → /data/founder-briefs in your docker run / compose. See SETUP.md."
+    }
+  ],
+
+  "connections": {
+    "Form Trigger": {
+      "main": [[{ "node": "Build Slugs & Manual Links", "type": "main", "index": 0 }]]
+    },
+    "Build Slugs & Manual Links": {
+      "main": [[
+        { "node": "Scrape · Homepage", "type": "main", "index": 0 },
+        { "node": "Scrape · Pricing",  "type": "main", "index": 0 },
+        { "node": "Scrape · Careers",  "type": "main", "index": 0 },
+        { "node": "Scrape · Blog",     "type": "main", "index": 0 },
+        { "node": "Scrape · G2",       "type": "main", "index": 0 },
+        { "node": "Scrape · Capterra", "type": "main", "index": 0 },
+        { "node": "Scrape · Google News", "type": "main", "index": 0 },
+        { "node": "Scrape · Crunchbase",  "type": "main", "index": 0 }
+      ]]
+    },
+    "Scrape · Homepage": { "main": [[{ "node": "Merge L1 Scrapes", "type": "main", "index": 0 }]] },
+    "Scrape · Pricing":  { "main": [[{ "node": "Merge L1 Scrapes", "type": "main", "index": 1 }]] },
+    "Scrape · Careers":  { "main": [[{ "node": "Merge L1 Scrapes", "type": "main", "index": 2 }]] },
+    "Scrape · Blog":     { "main": [[{ "node": "Merge L1 Scrapes", "type": "main", "index": 3 }]] },
+    "Merge L1 Scrapes":  { "main": [[{ "node": "Hermes · Layer 1 Extract", "type": "main", "index": 0 }]] },
+
+    "Scrape · G2":       { "main": [[{ "node": "Merge L3 Scrapes", "type": "main", "index": 0 }]] },
+    "Scrape · Capterra": { "main": [[{ "node": "Merge L3 Scrapes", "type": "main", "index": 1 }]] },
+    "Merge L3 Scrapes":  { "main": [[{ "node": "Hermes · Layer 3 Extract", "type": "main", "index": 0 }]] },
+
+    "Scrape · Google News": { "main": [[{ "node": "Merge L4 Scrapes", "type": "main", "index": 0 }]] },
+    "Scrape · Crunchbase":  { "main": [[{ "node": "Merge L4 Scrapes", "type": "main", "index": 1 }]] },
+    "Merge L4 Scrapes":     { "main": [[{ "node": "Hermes · Layer 4 Extract", "type": "main", "index": 0 }]] },
+
+    "Hermes · Layer 1 Extract": { "main": [[{ "node": "Merge L1+L3+L4", "type": "main", "index": 0 }]] },
+    "Hermes · Layer 3 Extract": { "main": [[{ "node": "Merge L1+L3+L4", "type": "main", "index": 1 }]] },
+    "Hermes · Layer 4 Extract": { "main": [[{ "node": "Merge L1+L3+L4", "type": "main", "index": 2 }]] },
+
+    "Merge L1+L3+L4":           { "main": [[{ "node": "Hermes · Layer 5 Synthesis", "type": "main", "index": 0 }]] },
+    "Hermes · Layer 5 Synthesis": { "main": [[{ "node": "Build HTML", "type": "main", "index": 0 }]] },
+    "Build HTML":               { "main": [[{ "node": "Write HTML File", "type": "main", "index": 0 }]] }
+  },
+
+  "pinData": {},
+  "versionId": "1.0.0",
+  "triggerCount": 1
+}
